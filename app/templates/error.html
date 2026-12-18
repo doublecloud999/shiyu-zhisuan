@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-code">{{ code }}</div>
+  <h2>{{ message }}</h2>
+  <p class="error-sub">错误代码：{{ code }} · 如有疑问请联系系统管理员</p>
+  <div class="error-actions">
+    {% if g.user %}
+    <a class="btn btn-primary" href="{{ url_for('home') }}">返回首页</a>
+    {% else %}
+    <a class="btn btn-primary" href="{{ url_for('login') }}">返回登录</a>
+    {% endif %}
+    <button type="button" class="btn btn-ghost" data-history-back>返回上一页</button>
+  </div>
+</div>
+{% endblock %}

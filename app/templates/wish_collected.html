@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}收录板块{% endblock %}
+{% block content %}
+<section class="wish-hero collected-hero">
+  <div class="wish-hero-copy">
+    <span class="hero-badge dark">需求已满足 · 收录板块</span>
+    <h2>被满足的想吃需求，都收在这里</h2>
+    <p>想吃帖必须同时满足「有关联订单 + 订单已完成 + 贴主满意」才会被收录，不再占用想吃榜主榜容量；收录后贴主仍可“打回重开”，让帖子回到想吃榜继续征集。</p>
+  </div>
+  <div class="wish-hero-stats">
+    <div><strong>{{ total }}</strong><span>已收录想吃帖</span></div>
+    <div><strong>{{ posts|length }}</strong><span>当前筛选结果</span></div>
+  </div>
+</section>
+
+<section class="panel wish-toolbar">
+  <form method="get" action="{{ url_for('wish_collected') }}" class="wish-filter-form">
+    <div class="scope-pills" aria-label="地区范围">
+      <a class="scope-pill {{ 'active' if scope == 'all' and not district else '' }}" href="{{ url_for('wish_collected', scope='all', q=q or None) }}">全部地区</a>
+      {% if my_district %}
+      <a class="scope-pill {{ 'active' if scope == 'local' and not district else '' }}" href="{{ url_for('wish_collected', scope='local', q=q or None) }}">本地区 · {{ my_district }}</a>
+      <a class="scope-pill {{ 'active' if scope == 'other' else '' }}" href="{{ url_for('wish_collected', scope='other', q=q or None) }}">其他地区</a>
+      {% endif %}
+    </div>
+    <div class="wish-search">
+      <input type="search" name="q" value="{{ q }}" maxlength="30" placeholder="搜索菜品、口味、商家或贴主" aria-label="搜索收录帖">
+      <select name="district" aria-label="按行政区筛选">
+        <option value="">按行政区（全部）</option>
+        {% for d in DISTRICTS %}
+        <option value="{{ d }}" {{ 'selected' if district == d else '' }}>{{ d }}</option>
+        {% endfor %}
+      </select>
+      {% if scope != 'all' or district %}<input type="hidden" name="scope" value="{{ 'all' if district else scope }}">{% endif %}
+      <button type="submit" class="btn btn-primary">搜索</button>
+    </div>
+  </form>
+  <div class="wish-rule-line">收录三条件：<strong>① 有关联订单</strong>、<strong>② 订单已完成</strong>、<strong>③ 贴主满意</strong>，三者同时满足才会收录；收录帖支持搜索与按城市行政区筛选，贴主可随时“打回重开”。</div>
+</section>
+
+{% if posts %}
+<div class="wish-list">
+  {% for p in posts %}
+  <article class="wish-card collected-card">
+    <div class="wish-card-head">
+      <div class="wish-card-tags">
+        <span class="district-chip">{{ p.district }}</span>
+        <span class="status-badge status-success">已收录</span>
+        {% if p.is_owner %}<span class="badge badge-soft">我发布的</span>{% endif %}
+        {% if p.reopen_count %}<span class="reopen-tag">曾重开 {{ p.reopen_count }} 次</span>{% endif %}
+      </div>
+      <div class="wish-heat-badge">🔥 热度 <strong>{{ p.heat }}</strong></div>
+    </div>
+    <div class="wish-card-body">
+      <div class="wish-dish-icon success">{{ p.dish_name[0] }}</div>
+      <div class="wish-card-main">
+        <h3 class="wish-dish-name"><a href="{{ url_for('wish_detail', post_id=p.id) }}">{{ p.dish_name }}</a></h3>
+        {% if p.flavor %}<p class="wish-flavor">口味：{{ p.flavor }}</p>{% endif %}
+        <div class="collected-info-grid">
+          <div><span class="ci-label">满足商家</span><strong>{{ p.collected_store_name or '—' }}</strong></div>
+          <div><span class="ci-label">关联菜品</span><strong>{{ p.collected_dish_name or '—' }}</strong></div>
+          <div><span class="ci-label">关联订单</span><strong>{{ p.collected_order_no or '—' }}</strong></div>
+          <div><span class="ci-label">收录时间</span><strong>{{ (p.collected_at or '')[:16] }}</strong></div>
+        </div>
+        <div class="wish-meta-row">
+          <span>👤 贴主 {{ p.username }}</span>
+          <span>👍 {{ p.up_count }} 赞同</span>
+          <span>👎 {{ p.down_count }} 反对</span>
+          <span>💬 {{ p.comment_count }} 留言</span>
+        </div>
+      </div>
+    </div>
+    <div class="wish-card-foot">
+      <div class="wish-card-side">
+        <a class="btn btn-soft btn-mini" href="{{ url_for('wish_detail', post_id=p.id) }}">查看详情 →</a>
+        {% if p.is_owner %}
+        <form method="post" action="{{ url_for('wish_reopen', post_id=p.id) }}" data-confirm="确定把这条已收录的帖子打回重开吗？它将重新回到想吃榜继续征集。">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-ghost btn-mini">↩ 打回重开</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🏆</div>
+  <h4>{% if q or district %}没有找到匹配的收录帖{% else %}收录板块还是空的{% endif %}</h4>
+  <p>{% if q or district %}换个关键词或地区试试，或者<a href="{{ url_for('wish_collected', scope='all') }}">查看全部收录</a>{% else %}去<a href="{{ url_for('wish_board') }}">想吃榜</a>看看大家想吃什么吧{% endif %}</p>
+</div>
+{% endif %}
+{% endblock %}

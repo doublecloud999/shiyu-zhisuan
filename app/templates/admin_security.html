@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}商家后台 · 安全日志{% endblock %}
+{% block content %}
+<div class="page-head admin-head">
+  <div>
+    <h2 class="page-title">安全日志</h2>
+    <p class="page-sub">记录登录失败、暴力破解锁定、CSRF 拦截、越权访问、订单与菜品操作等安全事件（最近 120 条）</p>
+  </div>
+  <span class="badge badge-dark">管理员视图</span>
+</div>
+{% include "_admin_tabs.html" %}
+
+<div class="stat-grid security-stats">
+  {% for key, label in highlights %}
+  <div class="stat-card {{ 'stat-danger' if counts.get(key) else '' }}">
+    <span class="stat-label">{{ label }}</span>
+    <strong class="stat-value">{{ counts.get(key, 0) }}</strong>
+    <span class="stat-foot">最近 24 小时</span>
+  </div>
+  {% endfor %}
+</div>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table class="data-table log-table">
+      <thead>
+        <tr><th>时间</th><th>用户</th><th>来源 IP</th><th>事件</th><th>详情</th></tr>
+      </thead>
+      <tbody>
+        {% for e in events %}
+        <tr>
+          <td class="mono nowrap">{{ e.created_at }}</td>
+          <td class="nowrap">{{ e.username }}</td>
+          <td class="mono nowrap">{{ e.ip }}</td>
+          <td class="nowrap"><span class="event-badge event-{{ EVENT_CLASS.get(e.event, 'plain') }}">{{ EVENT_LABELS.get(e.event, e.event) }}</span></td>
+          <td class="cell-wrap">{{ e.detail }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

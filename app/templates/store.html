@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ store.name }}{% endblock %}
+{% block content %}
+<section class="store-hero tile-{{ store.id % 6 }}">
+  <div class="store-hero-icon">{{ store.icon }}</div>
+  <div class="store-hero-main">
+    <div class="store-hero-top">
+      <h2>{{ store.name }}</h2>
+      <span class="badge badge-light">{{ store.category }}</span>
+    </div>
+    <div class="store-hero-meta">
+      <span>★ {{ '%.1f'|format(store.rating) }} 分</span>
+      <span>月售 {{ store.monthly_sales }}</span>
+      <span>¥{{ store.min_order_cents|money }} 起送</span>
+      <span>起步配送费 ¥{{ store.delivery_fee_cents|money }}</span>
+      <span>约 {{ store.delivery_time }} 分钟</span>
+      {% if quote %}<span class="fee-hit">到 {{ default_addr.building_name }} {{ default_addr.room }} 室 配送 ¥{{ quote.total_cents|money }}</span>{% endif %}
+    </div>
+    <p class="store-hero-notice">📢 商家公告：{{ store.notice }}</p>
+    {% if quote %}<p class="store-hero-fee">🛵 动态配送费：{{ quote.detail }}</p>
+    {% else %}<p class="store-hero-fee">🛵 配送费按宿舍距离、当日天气（{{ today_weather.label }}）与在岗骑手（{{ riders_on_duty }} 人）动态计算，请先在个人中心添加宿舍地址。</p>{% endif %}
+  </div>
+  <a class="store-hero-back" href="{{ url_for('home') }}">← 返回首页</a>
+</section>
+
+<div class="store-layout">
+  <aside class="cat-nav" aria-label="菜品分类">
+    {% for c in categories %}
+    <a href="#cat-{{ loop.index }}">{{ c }}</a>
+    {% endfor %}
+    <a href="#reviews">用户评价</a>
+  </aside>
+
+  <section class="dish-area">
+    {% for c in categories %}
+    <div class="dish-group" id="cat-{{ loop.index }}">
+      <h3 class="dish-group-title">{{ c }}<span>{{ grouped[c]|length }} 道</span></h3>
+      {% for d in grouped[c] %}
+      <article class="dish-card">
+        <div class="dish-pic tile-{{ d.id % 6 }}">{{ d.icon }}</div>
+        <div class="dish-info">
+          <h4>{{ d.name }}</h4>
+          <p class="dish-desc">{{ d.description }}</p>
+          <div class="dish-sales">月售 {{ d.monthly_sales }} · 剩余 {{ d.stock }} 份</div>
+          <div class="dish-bottom">
+            <span class="price"><i>¥</i>{{ d.price_cents|money }}</span>
+            {% if d.stock <= 0 %}
+            <span class="sold-out">已售罄</span>
+            {% else %}
+            <div class="qty-ctrl {{ 'has-qty' if cart_map.get(d.id) else '' }}" data-qty-ctrl="{{ d.id }}">
+              <button type="button" class="qty-btn minus" data-cart-minus="{{ d.id }}" aria-label="减少一份">−</button>
+              <span class="qty-num" data-qty-num="{{ d.id }}">{{ cart_map.get(d.id, 0) }}</span>
+              <button type="button" class="qty-btn plus" data-cart-add="{{ d.id }}" aria-label="添加一份">+</button>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% endfor %}
+
+    <div class="dish-group review-group" id="reviews">
+      <h3 class="dish-group-title">用户评价<span>{{ reviews|length }} 条</span></h3>
+      {% if reviews %}
+        {% for r in reviews %}
+        <article class="review-card">
+          <div class="review-head">
+            <span class="review-avatar">{{ r.username[0]|upper }}</span>
+            <span class="review-user">{{ r.username }}</span>
+            <span class="review-stars">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span>
+            <span class="review-time">{{ r.created_at[:10] }}</span>
+          </div>
+          <p class="review-content">{{ r.content }}</p>
+        </article>
+        {% endfor %}
+      {% else %}
+        <p class="reviews-empty">还没有评价，完成下单后来说说感受吧。</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<div class="cart-bar" id="cart-bar" data-store-id="{{ store.id }}" data-min-order="{{ store.min_order_cents }}" data-delivery-fee="{{ quote.total_cents if quote else store.delivery_fee_cents }}">
+  <div class="cart-bar-left">
+    <div class="cart-icon" id="cart-icon">🛒<span class="cart-badge" id="cart-badge" {{ 'hidden' if not cart_count_store else '' }}>{{ cart_count_store }}</span></div>
+    <div class="cart-info">
+      <div class="cart-total" id="cart-total">{{ '¥' ~ cart_total|money if cart_count_store else '未选购商品' }}</div>
+      <div class="cart-hint" id="cart-hint">
+        {% if not cart_count_store %}满 ¥{{ store.min_order_cents|money }} 起送{% elif cart_total < store.min_order_cents %}差 ¥{{ (store.min_order_cents - cart_total)|money }} 起送{% else %}另需配送费 ¥{{ quote.total_cents if quote else store.delivery_fee_cents|money }}{% if default_addr %}（送至 {{ default_addr.building_name }} {{ default_addr.room }} 室）{% endif %}{% endif %}
+      </div>
+    </div>
+  </div>
+  <a class="btn btn-checkout" id="checkout-btn" href="{{ url_for('checkout') }}" {{ 'disabled' if not cart_count_store }}>去结算</a>
+</div>
+{% endblock %}

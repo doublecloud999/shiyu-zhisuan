@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}个人中心{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2 class="page-title">个人中心</h2>
+    <p class="page-sub">管理账号信息与收货地址</p>
+  </div>
+</div>
+
+<div class="profile-grid">
+  <section class="panel profile-card">
+    <div class="profile-top">
+      <div class="profile-avatar">{{ g.user.username[0]|upper }}</div>
+      <div>
+        <h3 class="profile-name">{{ g.user.username }}
+          {% if g.user.role == 'admin' %}<span class="badge badge-dark">商家管理员</span>{% else %}<span class="badge badge-soft">普通用户</span>{% endif %}
+        </h3>
+        <p class="profile-meta">📱 {{ g.user.phone[:3] }}****{{ g.user.phone[-4:] }}</p>
+        <p class="profile-meta">🗓️ 注册于 {{ g.user.created_at[:10] }}</p>
+      </div>
+    </div>
+    <div class="profile-stats">
+      <div><strong>{{ stats.total }}</strong><span>累计订单</span></div>
+      <div><strong>¥{{ stats.spent|money }}</strong><span>累计消费</span></div>
+      <div><strong>{{ wish_stats.total }}</strong><span>想吃帖</span></div>
+      <div><strong>{{ addresses|length }}</strong><span>收货地址</span></div>
+    </div>
+    <div class="profile-actions">
+      <a class="btn btn-soft btn-block" href="{{ url_for('wish_new') }}">＋ 发布想吃帖</a>
+      <a class="btn btn-ghost btn-block" href="{{ url_for('wish_board') }}">进入想吃榜 →</a>
+      {% if g.user.role == 'admin' %}
+      <a class="btn btn-ghost btn-block" href="{{ url_for('admin_wishes') }}">查看本地区想吃需求 →</a>
+      <a class="btn btn-dark btn-block" href="{{ url_for('admin_dashboard') }}">进入商家后台 →</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel" id="addresses">
+    <div class="panel-head">
+      <h3>📍 我的收货地址</h3>
+      <span class="muted">最多保存 10 个</span>
+    </div>
+
+    {% if addresses %}
+    <div class="addr-list">
+      {% for a in addresses %}
+      <div class="addr-card">
+        <div class="addr-body">
+          <div class="addr-line1">
+            <strong>{{ a.contact_name }}</strong>
+            <span>{{ a.phone }}</span>
+            {% if a.is_default %}<span class="badge badge-soft">默认地址</span>{% endif %}
+          </div>
+          <div class="addr-line2">📍 {{ a.building_name }} {{ a.room }} 室 <span class="badge badge-door">送至宿舍门口</span></div>
+          <div class="addr-line3">{{ a.building_district }} · {{ a.building_zone }} · 宿舍号 {{ a.room }}</div>
+        </div>
+        <div class="addr-actions">
+          {% if not a.is_default %}
+          <form method="post" action="{{ url_for('address_default', address_id=a.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-mini">设为默认</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('address_delete', address_id=a.id) }}" data-confirm="确定删除这个收货地址吗？">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-mini btn-mini-danger">删除</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="reviews-empty">还没有收货地址，在下方添加一个吧。</p>
+    {% endif %}
+
+    <div class="addr-add">
+      <h4>新增宿舍收货地址（系统统一配送到宿舍门口）</h4>
+      <form method="post" action="{{ url_for('address_add') }}" class="addr-form" data-once>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">
+          <span class="field-label">收货人</span>
+          <input type="text" name="contact_name" maxlength="20" placeholder="姓名" required>
+        </label>
+        <label class="field">
+          <span class="field-label">手机号</span>
+          <input type="tel" name="phone" maxlength="11" placeholder="11 位手机号" required>
+        </label>
+        <label class="field">
+          <span class="field-label">宿舍楼</span>
+          <select name="building_id" required>
+            <option value="">请选择宿舍楼</option>
+            {% for b in buildings %}
+            <option value="{{ b.id }}">{{ b.name }}（{{ b.district }} · {{ b.zone }}）</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">宿舍号</span>
+          <input type="text" name="room" maxlength="8" minlength="2" placeholder="如 512、A203" required>
+        </label>
+        <button type="submit" class="btn btn-primary">保存地址</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

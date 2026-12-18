@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}想吃榜{% endblock %}
+{% block content %}
+<section class="wish-hero">
+  <div class="wish-hero-copy">
+    <span class="hero-badge dark">社区化需求匹配 · 想吃榜</span>
+    <h2>想吃的菜，喊出来才会被看见</h2>
+    <p>发布你想吃的菜品与口味，其他同学赞同或反对，赞同越多热度越高；商家看到后会关联自家已上架菜品回应“已上新”。</p>
+    <div class="wish-hero-actions">
+      <a class="btn btn-primary" href="{{ url_for('wish_new') }}">＋ 发布想吃帖</a>
+      <a class="btn btn-ghost-light" href="{{ url_for('wish_collected') }}">查看收录板块 →</a>
+    </div>
+  </div>
+  <div class="wish-hero-stats">
+    <div><strong>{{ stats.total }}</strong><span>征集中的想吃帖</span></div>
+    <div><strong>{{ stats.replied }}</strong><span>商家已回应</span></div>
+    <div><strong>{{ stats.collected }}</strong><span>已收录需求</span></div>
+    <div><strong>{{ stats.local }}</strong><span>{% if my_district %}{{ my_district }} 本地区{% else %}未设置地区{% endif %}</span></div>
+  </div>
+</section>
+
+<section class="panel wish-toolbar">
+  <form method="get" action="{{ url_for('wish_board') }}" class="wish-filter-form">
+    <div class="scope-pills" aria-label="地区范围">
+      {% if my_district %}
+      <a class="scope-pill {{ 'active' if scope == 'local' and not district else '' }}" href="{{ url_for('wish_board', scope='local', q=q or None) }}">本地区 · {{ my_district }}</a>
+      <a class="scope-pill {{ 'active' if scope == 'other' else '' }}" href="{{ url_for('wish_board', scope='other', q=q or None) }}">其他地区</a>
+      {% endif %}
+      <a class="scope-pill {{ 'active' if scope == 'all' and not district else '' }}" href="{{ url_for('wish_board', scope='all', q=q or None) }}">全部地区</a>
+    </div>
+    <div class="wish-search">
+      <input type="search" name="q" value="{{ q }}" maxlength="30" placeholder="搜索菜品、口味、描述或发帖人" aria-label="搜索想吃帖">
+      <select name="district" aria-label="按行政区筛选">
+        <option value="">按行政区（全部）</option>
+        {% for d in DISTRICTS %}
+        <option value="{{ d }}" {{ 'selected' if district == d else '' }}>{{ d }}</option>
+        {% endfor %}
+      </select>
+      {% if scope != 'local' or district %}<input type="hidden" name="scope" value="{{ 'all' if district else scope }}">{% endif %}
+      <button type="submit" class="btn btn-primary">搜索</button>
+    </div>
+  </form>
+  <div class="wish-rule-line">热度 = 赞同×2 + 商家上新回应×3 + 留言×1 − 反对×1；<strong>反对票只降低热度，不会隐藏或折叠帖子</strong>。同一用户同一天、同一地区、同一道菜只能发布一次；帖子 30 天后自动关闭。</div>
+</section>
+
+{% if posts %}
+<div class="wish-list">
+  {% for p in posts %}
+  <article class="wish-card {{ 'is-owner' if p.is_owner else '' }}">
+    <div class="wish-card-head">
+      <div class="wish-card-tags">
+        <span class="district-chip">{{ p.district }}</span>
+        <span class="status-badge status-{{ p.status_class }}">{{ p.status_label }}</span>
+        {% if p.is_owner %}<span class="badge badge-soft">我发布的</span>{% endif %}
+        {% if p.up_count > p.down_count %}<span class="badge badge-hot">热门</span>{% endif %}
+      </div>
+      <div class="wish-heat-badge" title="热度 = 赞同×2 + 商家上新回应×3 + 留言×1 − 反对×1">🔥 热度 <strong>{{ p.heat }}</strong></div>
+    </div>
+    <div class="wish-card-body">
+      <div class="wish-dish-icon">{{ p.dish_name[0] }}</div>
+      <div class="wish-card-main">
+        <h3 class="wish-dish-name"><a href="{{ url_for('wish_detail', post_id=p.id) }}">{{ p.dish_name }}</a></h3>
+        {% if p.flavor %}<p class="wish-flavor">口味：{{ p.flavor }}</p>{% endif %}
+        {% if p.detail %}<p class="wish-detail">{{ p.detail }}</p>{% endif %}
+        <div class="wish-meta-row">
+          <span>👤 {{ p.username }}</span>
+          {% if p.expected_store %}<span>🏪 期望：{{ p.expected_store }}</span>{% endif %}
+          {% if p.budget_cents %}<span>💰 预算 ¥{{ p.budget_cents|money }}</span>{% endif %}
+          <span>🕒 {{ p.created_at[:16] }}</span>
+          <span>⏳ {{ p.expires_at[:10] }} 到期</span>
+          {% if p.reopen_count %}<span class="reopen-tag">已重开 {{ p.reopen_count }} 次</span>{% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="wish-card-foot">
+      <div class="wish-vote-group">
+        <form method="post" action="{{ url_for('wish_vote', post_id=p.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="value" value="1">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button type="submit" class="vote-btn vote-up {{ 'active' if p.my_vote == 1 else '' }}" {{ 'disabled' if p.is_owner or not p.active else '' }}>👍 赞同 <strong>{{ p.up_count }}</strong></button>
+        </form>
+        <form method="post" action="{{ url_for('wish_vote', post_id=p.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="value" value="-1">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button type="submit" class="vote-btn vote-down {{ 'active' if p.my_vote == -1 else '' }}" {{ 'disabled' if p.is_owner or not p.active else '' }}>👎 反对 <strong>{{ p.down_count }}</strong></button>
+        </form>
+        {% if p.my_vote %}<span class="vote-mine">我已{{ '赞同' if p.my_vote == 1 else '反对' }}（再点一次取消）</span>{% endif %}
+      </div>
+      <div class="wish-card-side">
+        {% if p.new_dish_count %}<span class="badge badge-success">🏪 已有 {{ p.new_dish_count }} 家商家上新回应</span>{% endif %}
+        <a class="wish-comment-link" href="{{ url_for('wish_detail', post_id=p.id) }}#comments">💬 {{ p.comment_count }} 条留言</a>
+        <a class="btn btn-soft btn-mini" href="{{ url_for('wish_detail', post_id=p.id) }}">查看详情 →</a>
+      </div>
+    </div>
+    {% if p.is_owner %}
+    <div class="wish-card-ownerbar">
+      <span>你是贴主：</span>
+      <a class="link-strong" href="{{ url_for('wish_detail', post_id=p.id) }}">查看留言与收录条件</a>
+      <a class="link-strong" href="{{ url_for('checkout', wish_id=p.id) }}">去下单关联本帖子 →</a>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🍚</div>
+  <h4>{% if q %}没有找到匹配的想吃帖{% else %}这里还没有想吃帖{% endif %}</h4>
+  <p>{% if q %}换个关键词试试，或者<a href="{{ url_for('wish_board', scope=scope) }}">清空搜索</a>{% else %}<a href="{{ url_for('wish_new') }}">发布第一条想吃帖</a>，让商家看到你的需求{% endif %}</p>
+</div>
+{% endif %}
+{% endblock %}

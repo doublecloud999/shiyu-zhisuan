@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}商家后台 · 菜品管理{% endblock %}
+{% block content %}
+<div class="page-head admin-head">
+  <div>
+    <h2 class="page-title">菜品管理</h2>
+    <p class="page-sub">修改价格与库存、上下架菜品；价格最多两位小数，库存为 0-9999 的整数</p>
+  </div>
+  <span class="badge badge-dark">管理员视图</span>
+</div>
+{% include "_admin_tabs.html" %}
+
+<section class="panel">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>商家</th><th>菜品</th><th>分类</th><th>价格（元）与库存</th><th>月售</th><th>状态</th><th>上下架</th></tr>
+      </thead>
+      <tbody>
+        {% for d in dishes %}
+        <tr class="{{ 'row-off' if not d.is_active else '' }}">
+          <td class="nowrap">{{ d.store_name }}</td>
+          <td class="nowrap"><span class="inline-logo tile-{{ d.id % 6 }}">{{ d.icon }}</span>{{ d.name }}</td>
+          <td class="nowrap muted">{{ d.category }}</td>
+          <td>
+            <form method="post" action="{{ url_for('admin_dish_update', dish_id=d.id) }}" class="inline-form" data-once>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label class="inline-field">¥<input type="text" name="price" value="{{ d.price_cents|money }}" inputmode="decimal" maxlength="7" aria-label="价格" required></label>
+              <label class="inline-field">库存<input type="number" name="stock" value="{{ d.stock }}" min="0" max="9999" aria-label="库存" required></label>
+              <button type="submit" class="btn btn-mini btn-mini-primary">保存</button>
+            </form>
+          </td>
+          <td>{{ d.monthly_sales }}</td>
+          <td>
+            {% if d.is_active %}<span class="status-badge status-success">在售</span>
+            {% else %}<span class="status-badge status-muted">已下架</span>{% endif %}
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin_dish_toggle', dish_id=d.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-mini {{ 'btn-mini-danger' if d.is_active else '' }}">{{ '下架' if d.is_active else '上架' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

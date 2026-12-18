@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}商家后台 · 经营概览{% endblock %}
+{% block content %}
+<div class="page-head admin-head">
+  <div>
+    <h2 class="page-title">商家后台</h2>
+    <p class="page-sub">当前登录：{{ g.user.username }}（管理员）· 全平台经营数据与安全审计</p>
+  </div>
+  <span class="badge badge-dark">管理员视图</span>
+</div>
+{% include "_admin_tabs.html" %}
+
+<div class="stat-grid">
+  <div class="stat-card stat-yellow">
+    <span class="stat-label">今日订单</span>
+    <strong class="stat-value">{{ stats.today_orders }}</strong>
+    <span class="stat-foot">累计 {{ stats.total_orders }} 单</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">今日营业额</span>
+    <strong class="stat-value">¥{{ stats.today_sales|money }}</strong>
+    <span class="stat-foot">累计 ¥{{ stats.total_sales|money }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">待接单</span>
+    <strong class="stat-value">{{ stats.todo_count }}</strong>
+    <span class="stat-foot"><a href="{{ url_for('admin_orders', status='PAID') }}">立即处理 →</a></span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">配送中</span>
+    <strong class="stat-value">{{ stats.delivering_count }}</strong>
+    <span class="stat-foot"><a href="{{ url_for('admin_orders', status='DELIVERING') }}">查看订单 →</a></span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">注册用户</span>
+    <strong class="stat-value">{{ stats.user_count }}</strong>
+    <span class="stat-foot">仅统计普通用户</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">在售商家 / 菜品</span>
+    <strong class="stat-value">{{ stats.store_count }} / {{ stats.dish_count }}</strong>
+    <span class="stat-foot"><a href="{{ url_for('admin_dishes') }}">管理菜品 →</a></span>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h3>最近订单</h3>
+    <a class="link-strong" href="{{ url_for('admin_orders') }}">查看全部订单 →</a>
+  </div>
+  {% if recent %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>订单号</th><th>用户</th><th>商家</th><th>金额</th><th>状态</th><th>下单时间</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for o in recent %}
+        <tr>
+          <td class="mono">{{ o.order_no }}</td>
+          <td>{{ o.username }}</td>
+          <td>{{ o.store_name }}</td>
+          <td>¥{{ o.total_cents|money }}</td>
+          <td><span class="status-badge status-{{ STATUS_CLASS[o.status] }}">{{ STATUS_LABELS[o.status] }}</span></td>
+          <td class="muted">{{ o.created_at[:16] }}</td>
+          <td>{% if o.status == 'PAID' %}<a class="link-strong" href="{{ url_for('admin_orders', status='PAID') }}">去接单 →</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="reviews-empty">还没有订单。</p>
+  {% endif %}
+</section>
+{% endblock %}

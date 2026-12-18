@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}确认订单{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2 class="page-title">确认订单</h2>
+    <p class="page-sub">{{ store.icon }} {{ store.name }} · 约 {{ store.delivery_time }} 分钟送达</p>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('store_detail', store_id=store.id) }}">← 返回加菜</a>
+</div>
+
+<form method="post" action="{{ url_for('checkout_submit') }}" class="checkout-grid" id="checkout-form" data-once data-subtotal="{{ subtotal }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="idem_key" value="{{ idem_key }}">
+
+  <div class="checkout-main">
+    <section class="panel">
+      <div class="panel-head">
+        <h3>📍 收货地址</h3>
+        <a class="link-strong" href="{{ url_for('profile') }}#addresses">管理地址</a>
+      </div>
+      {% if addresses %}
+      <div class="addr-options">
+        {% for a in addresses %}
+        <label class="addr-option">
+          <input type="radio" name="address_id" value="{{ a.id }}" data-fee="{{ a.quote.total_cents }}" data-base="{{ a.quote.base_cents }}" data-distance-cents="{{ a.quote.distance_cents }}" data-weather-cents="{{ a.quote.weather_cents }}" data-capacity-cents="{{ a.quote.capacity_cents }}" data-distance-m="{{ a.quote.distance_m }}" data-weather-label="{{ a.quote.weather_label }}" data-capacity-label="{{ a.quote.capacity_label }}" data-detail="{{ a.quote.detail }}" {{ 'checked' if loop.first else '' }}>
+          <span class="addr-body">
+            <span class="addr-line1">
+              <strong>{{ a.contact_name }}</strong>
+              <span>{{ a.phone }}</span>
+              {% if a.is_default %}<span class="badge badge-soft">默认</span>{% endif %}
+              <span class="addr-fee-tag">配送 ¥{{ a.quote.total_cents|money }} · {{ a.quote.distance_m }} 米</span>
+            </span>
+            <span class="addr-line2">📍 {{ a.building_name }} {{ a.room }} 室 <span class="badge badge-door">送至宿舍门口</span></span>
+            <span class="addr-fee-detail">{{ a.quote.detail }}</span>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="addr-tip">🌦️ 今日天气 {{ today_weather.label }} · 在岗骑手 {{ on_duty }} 人 · 待配送 {{ load }} 单，配送费随距离、天气与运力动态浮动。</p>
+      {% else %}
+      <div class="empty-inline">
+        还没有收货地址，<a href="{{ url_for('profile') }}#addresses">先去添加一个 →</a>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h3>🍱 商品清单</h3>
+        <span class="muted">共 {{ items|sum(attribute='quantity') }} 件</span>
+      </div>
+      <ul class="order-item-list">
+        {% for it in items %}
+        <li class="order-item">
+          <span class="order-item-pic tile-{{ it.dish_id % 6 }}">{{ it.icon }}</span>
+          <span class="order-item-name">{{ it.name }}</span>
+          <span class="order-item-qty">× {{ it.quantity }}</span>
+          <span class="order-item-price">¥{{ (it.price_cents * it.quantity)|money }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="remark-row">
+        <label for="remark">备注</label>
+        <input id="remark" type="text" name="remark" maxlength="100" placeholder="口味、忌口、送达要求等（选填，最多 100 字）">
+      </div>
+    </section>
+
+    <section class="panel wish-link-panel">
+      <div class="panel-head">
+        <h3>🍚 关联想吃帖（选填）</h3>
+        <a class="link-strong" href="{{ url_for('wish_board') }}">去想吃榜看看</a>
+      </div>
+      {% if own_posts %}
+      <label class="field">
+        <span class="field-label">这笔订单是为哪条想吃帖下单？</span>
+        <select name="wish_post_id">
+          <option value="">不关联想吃帖</option>
+          {% for p in own_posts %}
+          <option value="{{ p.id }}" {{ 'selected' if preselect_wish == p.id else '' }}>#{{ p.id }} {{ p.district }} · {{ p.dish_name }}{% if p.flavor %}（{{ p.flavor }}）{% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <p class="summary-note">订单完成后，贴主可在订单详情确认“满意”；同时满足「有关联订单 + 订单已完成 + 贴主满意」三条件后，帖子将自动收录进收录板块，不再占用想吃榜主榜容量。</p>
+      {% else %}
+      <p class="muted">你暂时没有正在征集的想吃帖。想吃的菜没人卖？<a class="link-strong" href="{{ url_for('wish_new') }}">发布一条想吃帖 →</a></p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="checkout-side">
+    <div class="panel summary-panel">
+      <h3>费用明细</h3>
+      <div class="summary-row"><span>商品小计</span><span>¥{{ subtotal|money }}</span></div>
+      <div class="summary-row"><span>配送费</span><span id="fee-total">¥{{ fee|money }}</span></div>
+      <div class="fee-breakdown" id="fee-breakdown">
+        <div><span>起步配送费</span><span id="fee-base">¥{{ (quote.base_cents if quote else 0)|money }}</span></div>
+        <div><span>距离费 <em id="fee-distance-label">（{{ quote.distance_m if quote else 0 }} 米）</em></span><span id="fee-distance">¥{{ (quote.distance_cents if quote else 0)|money }}</span></div>
+        <div><span>天气附加 <em id="fee-weather-label">（{{ (quote.weather_label if quote else today_weather.label) }}）</em></span><span id="fee-weather">¥{{ (quote.weather_cents if quote else 0)|money }}</span></div>
+        <div><span>运力附加 <em id="fee-capacity-label">（{{ (quote.capacity_label if quote else '待选择地址') }}）</em></span><span id="fee-capacity">¥{{ (quote.capacity_cents if quote else 0)|money }}</span></div>
+      </div>
+      <div class="summary-row total"><span>合计</span><span class="price"><i>¥</i><span id="sum-total">{{ total|money }}</span></span></div>
+      <p class="summary-note">🔒 配送费与合计由服务端按“商家到所选宿舍楼距离 + 当日天气 + 在岗骑手与待配送负载”实时计算，提交时再次重算，客户端字段一律无效。</p>
+      <button type="submit" class="btn btn-primary btn-block" {{ 'disabled' if not addresses else '' }}>提交订单</button>
+      {% if not addresses %}
+      <p class="summary-warn">请先添加收货地址后再提交</p>
+      {% endif %}
+    </div>
+  </aside>
+</form>
+{% endblock %}

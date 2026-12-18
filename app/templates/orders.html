@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}我的订单{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2 class="page-title">我的订单</h2>
+    <p class="page-sub">下单、支付、配送、评价，全流程在这里查看</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('home') }}">再去点一单</a>
+</div>
+
+<div class="pill-tabs">
+  {% for key, label in tabs %}
+  <a class="pill-tab {{ 'active' if status == key else '' }}" href="{{ url_for('orders', status=key) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+{% if orders %}
+<div class="order-list">
+  {% for o in orders %}
+  <a class="order-card" href="{{ url_for('order_detail', order_id=o.id) }}">
+    <div class="order-logo tile-{{ o.store_id % 6 }}">{{ o.store_icon }}</div>
+    <div class="order-main">
+      <div class="order-top">
+        <h4>{{ o.store_name }}</h4>
+        <span class="status-badge status-{{ STATUS_CLASS[o.status] }}">{{ STATUS_LABELS[o.status] }}</span>
+      </div>
+      <p class="order-items-text">{{ o.items_text }}</p>
+      <div class="order-bottom">
+        <span class="order-no">订单号 {{ o.order_no }}</span>
+        <span class="order-time">{{ o.created_at[:16] }}</span>
+        <span class="order-total">¥{{ o.total_cents|money }}</span>
+      </div>
+    </div>
+    <span class="order-arrow">查看详情 →</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🧾</div>
+  <h4>暂无相关订单</h4>
+  <p>去首页逛逛，选一家喜欢的商家点餐吧</p>
+  <a class="btn btn-primary" href="{{ url_for('home') }}">去逛逛</a>
+</div>
+{% endif %}
+{% endblock %}

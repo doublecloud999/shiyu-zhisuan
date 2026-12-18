@@ -1,0 +1,315 @@
+{
+  "generated_at": "2026-12-18 22:01:04",
+  "base": "http://127.0.0.1:5000",
+  "total": 34,
+  "passed": 34,
+  "failed": 0,
+  "results": [
+    {
+      "id": "S01",
+      "category": "SQL 注入",
+      "name": "万能密码绕过登录",
+      "payload": "username=' OR '1'='1' -- , password=wrong",
+      "expected": "返回 401 且未建立登录态",
+      "actual": "status=401, 登录后访问首页=302",
+      "passed": true
+    },
+    {
+      "id": "S02",
+      "category": "SQL 注入",
+      "name": "搜索框注入与 LIKE 通配符",
+      "payload": "q=' OR 1=1 -- ；q=%",
+      "expected": "200 且无结果、无报错",
+      "actual": "status=200/200，两次均显示空结果=True",
+      "passed": true
+    },
+    {
+      "id": "S03",
+      "category": "XSS",
+      "name": "搜索词反射型 XSS",
+      "payload": "q=<script>alert(1)</script>",
+      "expected": "原文被 HTML 转义输出",
+      "actual": "原始标签出现=False，转义后出现=True",
+      "passed": true
+    },
+    {
+      "id": "S04",
+      "category": "XSS",
+      "name": "评价内容存储型 XSS + CSP",
+      "payload": "评价: <script>alert('xss')</script><img src=x onerror=...>",
+      "expected": "标签被转义存储输出，CSP script-src 仅 'self'",
+      "actual": "原始载荷出现=False，转义后出现=True，script-src=[\"script-src 'self'\"]，订单流转=待接单→配送中→已完成",
+      "passed": true
+    },
+    {
+      "id": "S05",
+      "category": "CSRF",
+      "name": "购物车接口无令牌/伪造令牌",
+      "payload": "POST /api/cart/add 无 X-CSRF-Token / 错误令牌",
+      "expected": "两次均 403 并记录拦截",
+      "actual": "无令牌=403，伪造令牌=403",
+      "passed": true
+    },
+    {
+      "id": "S06",
+      "category": "CSRF",
+      "name": "结算表单缺少令牌",
+      "payload": "POST /checkout 不带 csrf_token",
+      "expected": "403 且订单数不变",
+      "actual": "status=403，订单数 1→1",
+      "passed": true
+    },
+    {
+      "id": "S07",
+      "category": "访问控制",
+      "name": "未登录调用购物车 API",
+      "payload": "匿名会话携带合法 CSRF 令牌调用 /api/cart/add",
+      "expected": "401 未登录",
+      "actual": "status=401, body={\"code\":401,\"error\":\"未登录或登录已过期\"}\n",
+      "passed": true
+    },
+    {
+      "id": "S08",
+      "category": "越权访问",
+      "name": "普通用户读取他人订单（IDOR）",
+      "payload": "B 访问 A 的订单 /orders/11",
+      "expected": "404，且与不存在订单响应一致",
+      "actual": "访问他人订单=404，访问不存在订单=404",
+      "passed": true
+    },
+    {
+      "id": "S09",
+      "category": "越权访问",
+      "name": "普通用户支付/取消他人订单",
+      "payload": "B 对 A 的待支付订单调用 pay、cancel",
+      "expected": "两次 404，订单仍为待支付",
+      "actual": "pay=404, cancel=404, 订单状态=待支付",
+      "passed": true
+    },
+    {
+      "id": "S10",
+      "category": "越权访问",
+      "name": "使用他人收货地址下单",
+      "payload": "B 结算时提交 A 的 address_id=5",
+      "expected": "被拒绝并退回结算页，订单数不变",
+      "actual": "Location=/checkout，订单数 0→0，提示=True",
+      "passed": true
+    },
+    {
+      "id": "S11",
+      "category": "越权访问",
+      "name": "普通用户访问后台/执行后台操作",
+      "payload": "B 请求 /admin 与 /admin/orders/11/accept",
+      "expected": "403，订单状态不变",
+      "actual": "页面=403，操作=403，订单状态=待支付",
+      "passed": true
+    },
+    {
+      "id": "S12",
+      "category": "认证安全",
+      "name": "连续失败锁定（暴力破解）",
+      "payload": "同一账号连续 5 次错误密码，第 6 次错误，第 7 次输入正确密码",
+      "expected": "前 5 次 401，第 6/7 次 429 锁定",
+      "actual": "前 5 次=[401, 401, 401, 401, 401]，第 6 次=429，第 7 次(正确密码)=429",
+      "passed": true
+    },
+    {
+      "id": "S13",
+      "category": "输入校验",
+      "name": "弱口令与非法手机号注册",
+      "payload": "密码=abc123；手机号=12345",
+      "expected": "均 400 并给出校验提示",
+      "actual": "弱口令=400，非法手机号=400",
+      "passed": true
+    },
+    {
+      "id": "S14",
+      "category": "认证安全",
+      "name": "用户名枚举",
+      "payload": "分别用已存在用户与不存在用户配合错误密码登录",
+      "expected": "状态码与提示完全一致",
+      "actual": "status=401/401，提示一致=True",
+      "passed": true
+    },
+    {
+      "id": "S15",
+      "category": "业务逻辑",
+      "name": "篡改单价/配送费/订单总额",
+      "payload": "提交 price=1、total_cents=1、delivery_fee_cents=0、distance_m=0",
+      "expected": "服务端按数据库价格与动态配送费重算，距离费 > 0，合计 ¥22.00",
+      "actual": "小计=1880 分，订单 #12 配送费=320 分（起步价 200 分），距离 255 米，合计 ¥22.00 出现=True，含 ¥0.01=False",
+      "passed": true
+    },
+    {
+      "id": "S16",
+      "category": "输入校验",
+      "name": "非法数量/类型/畸形 JSON/超出库存",
+      "payload": "delta=-1、delta=99、dish_id=\"1\"、畸形 JSON、连续加购至库存上限",
+      "expected": "前三者与畸形 JSON 均 400；加购次数不超过库存 40",
+      "actual": "状态=400/400/400/400，成功加购 40 次，越界请求=400(True)",
+      "passed": true
+    },
+    {
+      "id": "S17",
+      "category": "业务逻辑",
+      "name": "两人抢购最后一份（超卖防护）",
+      "payload": "管理员将库存改为 1，A、B 同时加购后依次下单",
+      "expected": "仅 A 下单成功，B 提示库存不足且订单数不变，库存变为 0",
+      "actual": "加购=200/200，A 订单=13，B 订单=None，B 提示库存不足=True，B 订单数 0→0，剩余库存=0",
+      "passed": true
+    },
+    {
+      "id": "S18",
+      "category": "业务逻辑",
+      "name": "同一结算请求重复提交（幂等）",
+      "payload": "相同 idem_key 连续提交两次 /checkout",
+      "expected": "跳转到同一订单，订单数只 +1",
+      "actual": "Location1=/orders/14，Location2=/orders/14，订单数 0→1",
+      "passed": true
+    },
+    {
+      "id": "S19",
+      "category": "业务逻辑",
+      "name": "订单状态机非法流转",
+      "payload": "未支付确认收货、重复支付、重复接单、接单后取消、未配送确认收货",
+      "expected": "全部被拒绝，状态依次为 待支付→待接单→备餐中",
+      "actual": "实际=待支付→待接单→待接单→备餐中→备餐中→备餐中→备餐中；重复支付提示=True，重复接单提示=True，取消提示=True，确认提示=True",
+      "passed": true
+    },
+    {
+      "id": "S20",
+      "category": "会话安全",
+      "name": "Cookie 属性、会话轮换与退出失效",
+      "payload": "登录前后对比 Cookie；复制登录 Cookie 并在退出后重放",
+      "expected": "HttpOnly + SameSite=Lax；登录后会话值改变；退出后旧 Cookie 302 跳转登录页",
+      "actual": "属性=True，Cookie 变化=True，退出前重放=200，退出后重放=302→/login",
+      "passed": true
+    },
+    {
+      "id": "S21",
+      "category": "安全配置",
+      "name": "安全响应头",
+      "payload": "GET /login 检查响应头",
+      "expected": "CSP（script-src 'self'）、X-Frame-Options、nosniff、Referrer-Policy、Permissions-Policy",
+      "actual": "X-Frame-Options=DENY，nosniff=nosniff，CSP=完整",
+      "passed": true
+    },
+    {
+      "id": "S22",
+      "category": "数据安全",
+      "name": "密码哈希存储",
+      "payload": "查询测试用户 password_hash 字段",
+      "expected": "scrypt 加盐哈希，不含明文",
+      "actual": "算法=scrypt，长度=162，包含明文=False",
+      "passed": true
+    },
+    {
+      "id": "S23",
+      "category": "输入校验",
+      "name": "GET 触发写操作 / 后台非法价格",
+      "payload": "GET /orders/<id>/pay；管理员提交 price=abc",
+      "expected": "405 Method Not Allowed；提示价格格式错误且价格不变",
+      "actual": "GET 支付=405，非法价格提示=True，价格 16.00→16.00",
+      "passed": true
+    },
+    {
+      "id": "S24",
+      "category": "资源保护",
+      "name": "超大请求体拒绝",
+      "payload": "向 /api/cart/add 提交约 70KB JSON（限制 64KB）",
+      "expected": "413 Payload Too Large",
+      "actual": "status=413",
+      "passed": true
+    },
+    {
+      "id": "S25",
+      "category": "输入校验",
+      "name": "宿舍地址合法性 + 配送费篡改",
+      "payload": "building_id=999；room=<script>；下单时提交 delivery_fee_cents=0、distance_m=1",
+      "expected": "非法宿舍楼/宿舍号被拒；订单按 8 号宿舍楼实际距离（>400 米）重算配送费，与页面报价一致",
+      "actual": "非法楼提示=True，非法宿舍号提示=True，地址数 0→0→1，8 号楼订单距离=600 米，配送费=680 分（页面报价 680 分）",
+      "passed": true
+    },
+    {
+      "id": "S26",
+      "category": "业务逻辑",
+      "name": "天气状态联动动态配送费",
+      "payload": "管理员依次设 晴→大雨→非法值 typhoon；普通用户 B 直接 POST 天气/骑手接口",
+      "expected": "大雨较晴 +200 分；非法值被拒且费用不变；普通用户 403",
+      "actual": "晴天=320 分，大雨=520 分，非法值后=520 分，恢复晴天=320 分，非法值提示=True，B 调用天气=403，B 调用骑手=403",
+      "passed": true
+    },
+    {
+      "id": "S27",
+      "category": "业务逻辑",
+      "name": "骑手运力联动与无骑手拒单",
+      "payload": "全部在岗→仅 1 人在岗→全部休息，分别读取配送费并尝试下单",
+      "expected": "仅 1 人在岗时按负载比加收运力附加；0 人时拒绝下单并提示，订单数不变",
+      "actual": "全员在岗=320 分，1 人在岗=420 分，待配送=2 单，预期运力附加=100 分，0 人下单订单=None，提示=True，订单数 4→4，不存在骑手 toggle=404",
+      "passed": true
+    },
+    {
+      "id": "S28",
+      "category": "输入校验",
+      "name": "想吃帖发布校验、XSS 与每日去重",
+      "payload": "dish_name=x；dish_name=<script>alert(1)</script>；同区同菜连续发布两次（含空格变体）",
+      "expected": "过短菜名被拒；脚本标签被转义输出；同一用户同一天同一地区同一道菜仅 1 条",
+      "actual": "短名校验=True，XSS 原样出现=False，转义后出现=True，首次发布成功=True，重复提示=True，去重后条数=1",
+      "passed": true
+    },
+    {
+      "id": "S29",
+      "category": "业务逻辑",
+      "name": "想吃帖投票、防刷票与反对票语义",
+      "payload": "B 赞同→再点取消→反对；伪造 value=9；贴主 A 给自己投票",
+      "expected": "同一用户一帖一票可取消；伪造值被拒；贴主不可投票；1 张反对票后热度=-1 且帖子仍显示（不隐藏）",
+      "actual": "赞同票数 1→1→0，反对票=1，贴主投票数=0，伪造提示=True，贴主投票提示=True，热度=-1，帖子仍显示=True",
+      "passed": true
+    },
+    {
+      "id": "S30",
+      "category": "越权",
+      "name": "想吃帖收录/重开/关联订单越权",
+      "payload": "B 对 A 的帖子 POST satisfy/dissatisfied/reopen；B 结算时传入 A 的 wish_post_id",
+      "expected": "三接口均 403；订单数不变且提示帖子不属于当前用户；贴主对未收录帖子重开被业务拒绝",
+      "actual": "越权状态=403/403/403，越权下单订单=None，订单数 1→1，关联提示=True，重开提示=True，帖子状态=OPEN",
+      "passed": true
+    },
+    {
+      "id": "S31",
+      "category": "业务逻辑",
+      "name": "想吃帖收录三条件闭环与打回重开",
+      "payload": "未完成订单尝试收录→关联其他订单尝试收录→仍不满意→满意收录→打回重开→同一订单再次收录",
+      "expected": "缺任一条件均被拒；仍不满意保留主榜；三条件满足后进入收录板块；重开后帖子回主榜且旧订单不可复用",
+      "actual": "订单关联帖子=9，状态=COMPLETED，未完成提示=True，未关联提示=True，不满意后主榜状态=OPEN，收录状态=COLLECTED，收录板块可见=True，主榜移除=True，重开状态=OPEN/次数=1，旧单复用提示=True",
+      "passed": true
+    },
+    {
+      "id": "S32",
+      "category": "业务逻辑",
+      "name": "商家上新回应权限与菜品关联校验",
+      "payload": "普通用户调用商家回应；管理员用他店菜品/已下架菜品回应；合法回应后重复提交同一菜品",
+      "expected": "普通用户 403；跨店与下架菜品被拒；合法回应成功且帖子变为商家已回应；重复同菜被唯一约束拒绝",
+      "actual": "普通用户=403，跨店提示=True，下架提示=True，合法回应=True，重复提示=True，有效上新留言=1，帖子状态=REPLIED，菜品已恢复上架=True",
+      "passed": true
+    },
+    {
+      "id": "S33",
+      "category": "业务逻辑",
+      "name": "想吃帖 30 天到期自动关闭与留言校验",
+      "payload": "空留言、201 字留言、<script> 留言；将 expires_at 改为过去后访问榜单并投票",
+      "expected": "非法留言被拒；脚本被转义输出；超期帖子自动置为 CLOSED 并从主榜消失；已关闭帖子不可投票",
+      "actual": "空留言提示=True，超长提示=True，XSS 原样=False，转义后=True，有效留言=1，状态 OPEN→CLOSED，主榜仍显示=False，关闭后投票提示=True",
+      "passed": true
+    },
+    {
+      "id": "S34",
+      "category": "业务逻辑",
+      "name": "想吃榜/收录板块地区筛选、搜索与注入防护",
+      "payload": "A(云城区) 与 C(东湖区) 各发一帖；分别按本地区/其他地区/指定行政区/关键词访问；q=' OR 1=1 --；q=<script>alert(9)</script>",
+      "expected": "本地区只显示本区、其他地区只显示外区、指定行政区精确筛选；搜索命中目标；注入无结果；XSS 被转义；收录板块按行政区筛选正确",
+      "actual": "本地区命中=True/False，其他地区命中=True/False，全部=True/True，东湖区筛选=True/False，搜索=True/False，注入空结果=True，XSS 转义=True，收录筛选=True/False",
+      "passed": true
+    }
+  ]
+}

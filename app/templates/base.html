@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}首页{% endblock %} · 食域智算</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %} {{ 'role-admin' if g.user and g.user.role == 'admin' else '' }}">
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="{{ url_for('home') if g.user else url_for('login') }}">
+      <span class="brand-logo">食</span>
+      <span class="brand-text">
+        <span class="brand-name">食域智算</span>
+        <span class="brand-slogan">FOOD INTELLIGENCE · 智能定价与社区匹配</span>
+      </span>
+    </a>
+    {% if g.user %}
+    <form class="header-search" action="{{ url_for('home') }}" method="get" role="search">
+      <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></span>
+      <input type="search" name="q" placeholder="搜索商家或美食，例如：黄焖鸡" value="{{ q|default('') }}" maxlength="30" aria-label="搜索商家或美食">
+      <button type="submit">搜索</button>
+    </form>
+    <nav class="main-nav" aria-label="主导航">
+      <a href="{{ url_for('home') }}" class="{{ 'active' if request.endpoint == 'home' else '' }}">首页</a>
+      <a href="{{ url_for('wish_board') }}" class="{{ 'active' if request.endpoint in ('wish_board', 'wish_detail', 'wish_new') else '' }}">想吃榜</a>
+      <a href="{{ url_for('wish_collected') }}" class="{{ 'active' if request.endpoint == 'wish_collected' else '' }}">收录板块</a>
+      <a href="{{ url_for('orders') }}" class="{{ 'active' if request.endpoint in ('orders', 'order_detail') else '' }}">我的订单</a>
+      <a href="{{ url_for('profile') }}" class="{{ 'active' if request.endpoint == 'profile' else '' }}">个人中心</a>
+      {% if g.user.role == 'admin' %}
+      <a href="{{ url_for('admin_wishes') }}" class="{{ 'active' if request.endpoint == 'admin_wishes' else '' }}">商家需求</a>
+      <a href="{{ url_for('admin_dashboard') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin_') and request.endpoint != 'admin_wishes' else '' }}">商家后台</a>
+      {% endif %}
+      <span class="nav-divider"></span>
+      <span class="nav-user" title="当前登录用户">
+        <span class="nav-avatar">{{ g.user.username[0]|upper }}</span>{{ g.user.username }}
+      </span>
+      <form action="{{ url_for('logout') }}" method="post" class="logout-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link-btn">退出</button>
+      </form>
+    </nav>
+    {% endif %}
+  </div>
+</header>
+
+<main class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-wrap">
+      {% for cat, m in messages %}
+      <div class="flash flash-{{ cat }}" role="status">{{ m }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span>食域智算 · 多源约束下的智能定价与社区化需求匹配系统</span>
+    <span>软件安全基础课程大作业 · 模拟支付，不产生真实交易 · 34 / 34 安全测试通过</span>
+  </div>
+</footer>
+<div id="toast" class="toast" role="alert" hidden></div>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

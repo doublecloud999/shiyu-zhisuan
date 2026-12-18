@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}商家后台 · 订单处理{% endblock %}
+{% block content %}
+{% set action_labels = {'accept': '接单', 'deliver': '开始配送', 'complete': '完成订单'} %}
+<div class="page-head admin-head">
+  <div>
+    <h2 class="page-title">订单处理</h2>
+    <p class="page-sub">只能按“待接单 → 备餐中 → 配送中 → 已完成”的顺序流转，非法跳转会被服务端拒绝</p>
+  </div>
+  <span class="badge badge-dark">管理员视图</span>
+</div>
+{% include "_admin_tabs.html" %}
+
+<div class="pill-tabs">
+  {% for key, label in tabs %}
+  <a class="pill-tab {{ 'active' if status == key else '' }}" href="{{ url_for('admin_orders', status=key) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<section class="panel">
+  {% if orders %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>订单号</th><th>用户</th><th>商家</th><th>商品</th><th>金额</th><th>状态</th><th>下单时间</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td class="mono">{{ o.order_no }}</td>
+          <td>{{ o.username }}</td>
+          <td>{{ o.store_name }}</td>
+          <td class="cell-wrap">{{ o.items_text }}</td>
+          <td class="nowrap">¥{{ o.total_cents|money }}</td>
+          <td><span class="status-badge status-{{ STATUS_CLASS[o.status] }}">{{ STATUS_LABELS[o.status] }}</span></td>
+          <td class="muted nowrap">{{ o.created_at[:16] }}</td>
+          <td class="nowrap">
+            {% for key, act in ADMIN_ACTIONS.items() %}
+              {% if act[0] == o.status %}
+              <form method="post" action="{{ url_for('admin_order_action', order_id=o.id, action=key) }}" class="inline-form" data-once>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="back" value="{{ request.full_path }}">
+                <button type="submit" class="btn btn-mini btn-mini-primary">{{ action_labels[key] }}</button>
+              </form>
+              {% endif %}
+            {% endfor %}
+            {% if o.status in ('PENDING_PAY', 'CANCELLED', 'COMPLETED') %}<span class="muted">—</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="reviews-empty">当前筛选条件下没有订单。</p>
+  {% endif %}
+</section>
+{% endblock %}

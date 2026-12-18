@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}{{ post.dish_name }} · 想吃帖{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2 class="page-title">想吃帖详情</h2>
+    <p class="page-sub">#{{ post.id }} · {{ post.district }} · 发布于 {{ post.created_at[:16] }}</p>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('wish_board') }}">← 返回想吃榜</a>
+</div>
+
+<div class="wish-detail-grid">
+  <div class="wish-detail-main">
+    <section class="panel wish-post-panel">
+      <div class="wish-card-head">
+        <div class="wish-card-tags">
+          <span class="district-chip">{{ post.district }}</span>
+          <span class="status-badge status-{{ post.status_class }}">{{ post.status_label }}</span>
+          {% if post.is_owner %}<span class="badge badge-soft">我发布的</span>{% endif %}
+          {% if post.reopen_count %}<span class="reopen-tag">已重开 {{ post.reopen_count }} 次</span>{% endif %}
+        </div>
+        <div class="wish-heat-badge">🔥 热度 <strong>{{ post.heat }}</strong></div>
+      </div>
+
+      <div class="wish-post-title-row">
+        <div class="wish-dish-icon big">{{ post.dish_name[0] }}</div>
+        <div>
+          <h3 class="wish-post-title">{{ post.dish_name }}</h3>
+          <p class="wish-post-sub">{% if post.flavor %}口味：{{ post.flavor }}{% else %}未填写口味要求{% endif %}</p>
+        </div>
+      </div>
+
+      {% if post.detail %}<p class="wish-post-detail">{{ post.detail }}</p>{% endif %}
+
+      <div class="wish-post-meta">
+        <div><span>发帖人</span><strong>👤 {{ post.username }}</strong></div>
+        <div><span>期望商家</span><strong>{{ post.expected_store or '不限' }}</strong></div>
+        <div><span>预算</span><strong>{% if post.budget_cents %}¥{{ post.budget_cents|money }}{% else %}未填写{% endif %}</strong></div>
+        <div><span>有效期至</span><strong>{{ post.expires_at[:16] }}</strong></div>
+      </div>
+
+      <div class="wish-vote-panel">
+        <form method="post" action="{{ url_for('wish_vote', post_id=post.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="value" value="1">
+          <input type="hidden" name="next" value="{{ url_for('wish_detail', post_id=post.id) }}">
+          <button type="submit" class="vote-btn vote-up big {{ 'active' if post.my_vote == 1 else '' }}" {{ 'disabled' if post.is_owner or not post.active else '' }}>👍 赞同 <strong>{{ post.up_count }}</strong></button>
+        </form>
+        <form method="post" action="{{ url_for('wish_vote', post_id=post.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="value" value="-1">
+          <input type="hidden" name="next" value="{{ url_for('wish_detail', post_id=post.id) }}">
+          <button type="submit" class="vote-btn vote-down big {{ 'active' if post.my_vote == -1 else '' }}" {{ 'disabled' if post.is_owner or not post.active else '' }}>👎 反对 <strong>{{ post.down_count }}</strong></button>
+        </form>
+        <span class="wish-vote-hint">
+          {% if post.is_owner %}你是贴主，不能给自己的帖子投票。{% elif not post.active %}帖子当前状态不可投票。{% elif post.my_vote %}你已{{ '赞同' if post.my_vote == 1 else '反对' }}，再点一次可取消。{% else %}一人一票，反对票只降低热度、不隐藏帖子。{% endif %}
+        </span>
+      </div>
+    </section>
+
+    {% if post.is_owner %}
+    <section class="panel owner-order-panel">
+      <div class="panel-head">
+        <h3>🧾 关联订单与收录确认</h3>
+        <span class="muted">收录需同时满足三条件</span>
+      </div>
+      {% if post.status == 'COLLECTED' %}
+      <div class="collected-banner">
+        <strong>✅ 该帖子已被收录进收录板块</strong>
+        <p>满足商家：{{ post.collected_store_name or '—' }} · 关联菜品：{{ post.collected_dish_name or '—' }} · 关联订单：{{ post.collected_order_no or '—' }} · 收录时间：{{ (post.collected_at or '')[:16] }}</p>
+        {% if can_reopen %}
+        <form method="post" action="{{ url_for('wish_reopen', post_id=post.id) }}" data-confirm="确定把这条已收录的帖子打回重开吗？它将重新回到想吃榜继续征集。">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-ghost">↩ 打回重开</button>
+        </form>
+        {% elif post.expired %}
+        <p class="muted">帖子已超过 30 天有效期，无法打回重开。</p>
+        {% endif %}
+      </div>
+      {% elif not post.active %}
+      <p class="muted">帖子已关闭（超过 30 天有效期），无法再关联订单收录。</p>
+      {% else %}
+      <p class="summary-note">选择一笔已完成的关联订单并确认“满意”，即可完成收录；如果仍不满意，帖子会继续保留在想吃榜。</p>
+      {% if linked_orders %}
+      <div class="linked-order-list">
+        {% for o in linked_orders %}
+        <div class="linked-order-card">
+          <div class="linked-order-info">
+            <strong>{{ o.store_name }} · 订单 {{ o.order_no }}</strong>
+            <span>实付 ¥{{ o.total_cents|money }} · 完成于 {{ o.updated_at[:16] }}</span>
+          </div>
+          <div class="linked-order-actions">
+            <form method="post" action="{{ url_for('wish_satisfy', post_id=post.id) }}" data-confirm="确认对这笔订单满意？确认后帖子将收录进收录板块。">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="order_id" value="{{ o.id }}">
+              <button type="submit" class="btn btn-primary btn-mini">😊 满意，收录帖子</button>
+            </form>
+            <form method="post" action="{{ url_for('wish_dissatisfied', post_id=post.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="order_id" value="{{ o.id }}">
+              <button type="submit" class="btn btn-ghost btn-mini">😕 仍不满意，保留帖子</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-inline">暂无已完成且未用于收录的关联订单。请先在结算页勾选关联本帖子，完成订单后再回来确认满意。<a href="{{ url_for('checkout', wish_id=post.id) }}">去结算并关联 →</a></div>
+      {% endif %}
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="panel" id="comments">
+      <div class="panel-head">
+        <h3>💬 留言讨论 <span class="section-count">{{ comments|length }} 条</span></h3>
+        <span class="muted">赞同多的帖子热度更高</span>
+      </div>
+      {% if comments %}
+      <div class="wish-comment-list">
+        {% for c in comments %}
+        <article class="wish-comment {{ 'merchant' if c.role == 'merchant' else ('system' if c.role == 'system' else '') }}">
+          <div class="wish-comment-head">
+            <span class="review-avatar">{{ c.username[0]|upper }}</span>
+            <strong>{{ c.username }}</strong>
+            {% if c.role == 'merchant' %}<span class="badge badge-merchant">🏪 商家上新</span>{% elif c.role == 'system' %}<span class="badge badge-soft">系统记录</span>{% endif %}
+            {% if c.kind == 'NEW_DISH' and c.dish_name %}<span class="badge badge-success">已上新：{{ c.store_name }} / {{ c.dish_name }}</span>{% endif %}
+            <span class="review-time">{{ c.created_at[:16] }}</span>
+          </div>
+          <p class="review-content">{{ c.content }}</p>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="reviews-empty">还没有留言，来说两句吧。</p>
+      {% endif %}
+
+      {% if post.active %}
+      <form method="post" action="{{ url_for('wish_comment', post_id=post.id) }}" class="wish-comment-form" data-once>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">
+          <span class="field-label">写留言</span>
+          <textarea name="content" rows="2" minlength="1" maxlength="200" placeholder="说说你对这道菜的看法、想吃程度或推荐吃法（1-200 字）" required></textarea>
+        </label>
+        <button type="submit" class="btn btn-primary">发布留言</button>
+      </form>
+      {% else %}
+      <p class="muted">帖子当前状态（{{ post.status_label }}）不可继续留言。</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="wish-detail-side">
+    <section class="panel wish-status-card">
+      <h3>📌 帖子状态</h3>
+      <div class="status-line"><span>当前状态</span><strong class="status-text-{{ post.status_class }}">{{ post.status_label }}</strong></div>
+      <div class="status-line"><span>所在地区</span><strong>{{ post.district }}</strong></div>
+      <div class="status-line"><span>发帖时间</span><strong>{{ post.created_at[:16] }}</strong></div>
+      <div class="status-line"><span>有效期至</span><strong>{{ post.expires_at[:16] }}</strong></div>
+      <div class="status-line"><span>赞同 / 反对</span><strong>👍 {{ post.up_count }} / 👎 {{ post.down_count }}</strong></div>
+      <div class="status-line"><span>留言 / 商家回应</span><strong>{{ post.comment_count }} / {{ post.new_dish_count }}</strong></div>
+      <div class="status-line"><span>热度值</span><strong>🔥 {{ post.heat }}</strong></div>
+      {% if post.active and post.is_owner %}
+      <a class="btn btn-primary btn-block" href="{{ url_for('checkout', wish_id=post.id) }}">去结算并关联本帖子</a>
+      {% elif post.is_owner and post.status == 'COLLECTED' %}
+      <a class="btn btn-soft btn-block" href="{{ url_for('wish_collected') }}">前往收录板块查看</a>
+      {% endif %}
+    </section>
+
+    <section class="panel wish-condition-card">
+      <h3>✅ 收录三条件</h3>
+      <ul class="condition-list">
+        <li class="{% if post.status == 'COLLECTED' %}done{% endif %}"><span>①</span><div><strong>有关联订单</strong><em>结算时勾选关联本帖子，订单的 wish_post_id 指向本帖</em></div></li>
+        <li class="{% if post.status == 'COLLECTED' %}done{% endif %}"><span>②</span><div><strong>订单已完成</strong><em>订单状态必须为“已完成”</em></div></li>
+        <li class="{% if post.status == 'COLLECTED' %}done{% endif %}"><span>③</span><div><strong>贴主满意</strong><em>贴主在订单完成后确认满意</em></div></li>
+      </ul>
+      <p class="summary-note">三条件同时满足才会收录；如果贴主仍不满意，帖子继续保留在想吃榜。</p>
+    </section>
+
+    {% if resolutions %}
+    <section class="panel">
+      <h3>🗂️ 收录 / 重开记录</h3>
+      <ul class="resolution-list">
+        {% for r in resolutions %}
+        <li>
+          <div><strong>{{ '✅ 收录' if not r.revoked_at else '↩ 已打回重开' }}</strong><span class="muted">{{ r.resolved_at[:16] }}</span></div>
+          <p>{{ r.store_name or '—' }} · {{ r.dish_name or '—' }} · 订单 {{ r.order_no or '—' }}</p>
+          {% if r.revoked_at %}<p class="muted">重开时间 {{ r.revoked_at[:16] }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if stores %}
+    <section class="panel merchant-panel">
+      <h3>🏪 商家上新回应</h3>
+      {% if post.active %}
+      <p class="summary-note">选择本店与自家已上架的菜品，在帖子下留言告知用户“已上新”。</p>
+      <form method="post" action="{{ url_for('wish_merchant_new_dish', post_id=post.id) }}" class="merchant-form" data-once data-store-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">
+          <span class="field-label">关联商家（本店）</span>
+          <select name="store_id" data-store-select required>
+            <option value="">请选择商家</option>
+            {% for s in stores %}
+            <option value="{{ s.id }}">{{ s.name }}（{{ s.district }}）</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">关联自家已上架菜品</span>
+          <select name="dish_id" data-dish-select required>
+            <option value="">请先选择商家</option>
+            {% for d in dishes %}
+            <option value="{{ d.id }}" data-store="{{ d.store_id }}">¥{{ d.price_cents|money }} · {{ d.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">上新留言</span>
+          <input type="text" name="content" minlength="2" maxlength="160" value="已上新，欢迎下单品尝！" required>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">留言告知已上新</button>
+        <p class="summary-note">只能关联自家已上架菜品；同一帖子下同一商家的同一道菜只能留言一次。</p>
+      </form>
+      {% else %}
+      <p class="muted">帖子当前状态（{{ post.status_label }}）不可再回应上新。</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

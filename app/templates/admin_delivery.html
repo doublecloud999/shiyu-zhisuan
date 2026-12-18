@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}商家后台 · 配送调度{% endblock %}
+{% block content %}
+<div class="page-head admin-head">
+  <div>
+    <h2 class="page-title">配送调度</h2>
+    <p class="page-sub">设置今日天气与骑手在岗状态，系统即时重算全校各宿舍楼的动态配送费</p>
+  </div>
+  <span class="badge badge-dark">管理员视图</span>
+</div>
+{% include "_admin_tabs.html" %}
+
+<div class="stat-grid">
+  <div class="stat-card stat-yellow">
+    <span class="stat-label">今日天气</span>
+    <strong class="stat-value">{{ weather.label }}</strong>
+    <span class="stat-foot">天气附加 ¥{{ weather.surcharge_cents|money }} / 单</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">在岗骑手</span>
+    <strong class="stat-value">{{ on_duty }} 人</strong>
+    <span class="stat-foot">共 {{ riders|length }} 名骑手</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">待配送订单</span>
+    <strong class="stat-value">{{ load }} 单</strong>
+    <span class="stat-foot">已支付但尚未送达</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">运力附加</span>
+    <strong class="stat-value">¥{{ capacity_fee|money }}</strong>
+    <span class="stat-foot">{{ capacity_label }}{% if load_ratio is not none %} · 负载比 {{ '%.2f'|format(load_ratio) }}{% endif %}</span>
+  </div>
+</div>
+
+<div class="delivery-admin-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <h3>🌦️ 今日天气状态</h3>
+      <span class="muted">{{ weather.day }}</span>
+    </div>
+    <form method="post" action="{{ url_for('admin_weather_update') }}" class="weather-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="weather-options">
+        {% for key, label, fee in weather_options %}
+        <label class="weather-opt {{ 'active' if weather.state == key else '' }}">
+          <input type="radio" name="state" value="{{ key }}" {{ 'checked' if weather.state == key else '' }}>
+          <span>{{ label }}</span>
+          <em>{% if fee %}+¥{{ fee|money }}{% else %}不加价{% endif %}</em>
+        </label>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">保存天气并重算配送费</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h3>🛵 骑手排班</h3>
+      <span class="muted">在岗 {{ on_duty }} / {{ riders|length }} 人</span>
+    </div>
+    <div class="rider-grid">
+      {% for r in riders %}
+      <div class="rider-card {{ 'on' if r.is_on_duty else 'off' }}">
+        <div class="rider-info">
+          <strong>{{ r.name }}</strong>
+          <span class="rider-phone">{{ r.phone[:3] }}****{{ r.phone[-4:] }}</span>
+        </div>
+        <form method="post" action="{{ url_for('admin_rider_toggle', rider_id=r.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-mini {{ 'btn-mini-danger' if r.is_on_duty else 'btn-mini-primary' }}">{{ '设为休息' if r.is_on_duty else '恢复在岗' }}</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h3>💰 各宿舍楼动态配送费预览（元）</h3>
+    <span class="muted">按当前天气与在岗骑手实时计算，随上方调整立即变化</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table fee-matrix">
+      <thead>
+        <tr><th>宿舍楼</th>{% for st in stores %}<th>{{ st.name }}</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+        {% for row in matrix %}
+        <tr>
+          <th class="row-head">{{ row.building.name }}<span class="muted"> · {{ row.building.zone }}</span></th>
+          {% for q in row.cells %}
+          <td class="mono">{{ q.total_cents|money }}<span class="cell-sub">{{ q.distance_m }} 米</span></td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="summary-note">规则：起步价（商家设定，200 米内）+ 超出 200 米后每 100 米加收 ¥1.20（不足 100 米按 100 米计）+ 天气附加 + 运力附加（负载比 = 待配送订单 ÷ 在岗骑手；≤1 不加价、≤2 加 ¥1.00、≤3 加 ¥2.00、更高加 ¥3.00；在岗 0 人时停止接单）。</p>
+</section>
+{% endblock %}

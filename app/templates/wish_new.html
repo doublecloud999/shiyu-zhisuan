@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}发布想吃帖{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2 class="page-title">发布想吃帖</h2>
+    <p class="page-sub">描述你想吃的菜品和口味，让本地区商家看见你的需求</p>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('wish_board') }}">← 返回想吃榜</a>
+</div>
+
+<div class="wish-new-grid">
+  <section class="panel">
+    <form method="post" action="{{ url_for('wish_new') }}" class="wish-form" data-once>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">
+        <span class="field-label">所在地区（城市行政区）</span>
+        <select name="district" required>
+          {% for d in DISTRICTS %}
+          <option value="{{ d }}" {{ 'selected' if form.district == d else '' }}>{{ d }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">想吃的菜品 <em>必填，2-30 字</em></span>
+        <input type="text" name="dish_name" minlength="2" maxlength="30" placeholder="例如：脆皮烤肠、螺蛳粉、杨枝甘露" required>
+      </label>
+      <label class="field">
+        <span class="field-label">口味要求 <em>选填，最多 40 字</em></span>
+        <input type="text" name="flavor" maxlength="40" placeholder="例如：少糖多椰浆、加辣加腐竹">
+      </label>
+      <div class="wish-form-row">
+        <label class="field">
+          <span class="field-label">期望商家 <em>选填</em></span>
+          <input type="text" name="expected_store" maxlength="30" placeholder="例如：青柠茶饮铺">
+        </label>
+        <label class="field">
+          <span class="field-label">预算（元） <em>选填</em></span>
+          <input type="text" name="budget" inputmode="decimal" maxlength="7" placeholder="例如：15.00">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">详细描述 <em>选填，最多 300 字</em></span>
+        <textarea name="detail" rows="4" maxlength="300" placeholder="说说你希望的做法、分量、配菜，或者为什么想吃它"></textarea>
+      </label>
+      <button type="submit" class="btn btn-primary btn-block">发布到想吃榜</button>
+    </form>
+  </section>
+
+  <aside class="wish-new-side">
+    <section class="panel wish-rules-card">
+      <h3>📋 想吃榜规则</h3>
+      <ul class="rule-list">
+        <li><strong>发布去重：</strong>同一用户一天只能发布同一地区、同一道菜一次。</li>
+        <li><strong>投票与热度：</strong>其他人可赞同或反对；热度 = 赞同×2 + 商家上新回应×3 + 留言×1 − 反对×1，反对票只降低热度、不隐藏不折叠。</li>
+        <li><strong>商家上新：</strong>商家只能关联自家已上架菜品留言，帖子状态变为“商家已回应”。</li>
+        <li><strong>收录三条件：</strong>有关联订单 + 订单已完成 + 贴主满意，三者同时满足才收录进收录板块。</li>
+        <li><strong>打回重开：</strong>被收录的帖子贴主可以打回重开，重新回到想吃榜。</li>
+        <li><strong>有效期：</strong>帖子 30 天后自动关闭。</li>
+      </ul>
+    </section>
+    {% if my_district %}
+    <section class="panel wish-rules-card">
+      <h3>📍 我的默认地区</h3>
+      <p class="muted">根据你的默认宿舍地址识别为 <strong>{{ my_district }}</strong>。发布后可切换「本地区 / 其他地区」查看不同地区的想吃帖。</p>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

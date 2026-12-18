@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}首页{% endblock %}
+{% block content %}
+{% set hero_store = stores[0] if stores else None %}
+<section class="hero-split">
+  <div class="hero-copy">
+    <div class="hero-eyebrow"><i></i>多源约束 · 动态定价 · 社区共选<span class="live">LIVE</span></div>
+    <h1 class="hero-title">让每一份<span class="grad-gold">想吃</span><br>都被精准定价与回应</h1>
+    <p class="hero-lead">食域智算融合 <b>距离</b>、<b>天气</b>、<b>运力</b> 与 <b>社区意愿</b> 四重约束，实时计算配送费；让每一份想吃帖被商家看见，被社区收录。</p>
+    <form class="hero-search" action="{{ url_for('home') }}" method="get" role="search">
+      <span class="hero-search-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></span>
+      <input type="search" name="q" value="{{ q }}" maxlength="30" placeholder="今天想吃点什么？例如：黄焖鸡、奶茶、麻辣烫" aria-label="搜索商家或美食">
+      <button type="submit" class="btn btn-gold">智能寻味</button>
+    </form>
+    <div class="hero-hot">
+      <span class="lb">热搜</span>
+      <a href="{{ url_for('home', q='黄焖鸡') }}">黄焖鸡</a>
+      <a href="{{ url_for('home', q='奶茶') }}">奶茶</a>
+      <a href="{{ url_for('home', q='麻辣烫') }}">麻辣烫</a>
+      <a href="{{ url_for('home', q='汉堡') }}">汉堡</a>
+    </div>
+    <div class="hero-cta">
+      <a class="btn btn-gold btn-lg" href="{{ url_for('wish_new') }}">＋ 发布想吃帖</a>
+      <a class="btn btn-outline btn-lg" href="{{ url_for('wish_collected') }}">查看收录板块 →</a>
+    </div>
+  </div>
+  <aside class="hero-side">
+    <div class="glass-card quote-card">
+      <div class="quote-head"><span>动态配送费 · 实时测算</span><i>LIVE</i></div>
+      {% if hero_store and hero_store.quote %}
+      {% set q0 = hero_store.quote %}
+      <div class="quote-route">
+        <div><small>商家</small><b>{{ hero_store.name }}</b></div>
+        <span class="route-line" aria-hidden="true"></span>
+        <div class="ta-r"><small>送至</small><b>{{ default_addr.building_name }} {{ default_addr.room }} 室</b></div>
+      </div>
+      <div class="quote-rows">
+        <div><span>基础起步</span><b>¥{{ q0.base_cents|money }}</b></div>
+        <div><span>距离附加<em>{{ q0.distance_m }} m</em></span><b>+¥{{ q0.distance_cents|money }}</b></div>
+        <div><span>天气附加<em>{{ q0.weather_label }}</em></span><b>+¥{{ q0.weather_cents|money }}</b></div>
+        <div><span>运力附加<em>{{ q0.on_duty }} 骑手在岗 · 待配送 {{ q0.load }} 单</em></span><b>+¥{{ q0.capacity_cents|money }}</b></div>
+      </div>
+      <div class="quote-total">
+        <div><small>{% if q0.available %}{{ q0.capacity_label }} · 送至宿舍门口{% else %}当前无在岗骑手，暂不可配送{% endif %}</small><span>合计</span></div>
+        <b class="price-gold">¥{{ q0.total_cents|money }}</b>
+      </div>
+      {% else %}
+      <div class="quote-route">
+        <div><small>计价模型</small><b>四重约束</b></div>
+        <span class="route-line" aria-hidden="true"></span>
+        <div class="ta-r"><small>结算方式</small><b>服务端重算</b></div>
+      </div>
+      <div class="quote-rows">
+        <div><span>基础起步</span><b>商家设定</b></div>
+        <div><span>距离附加</span><b>每 100 m +¥1.20</b></div>
+        <div><span>天气附加</span><b>¥0 – ¥2.50</b></div>
+        <div><span>运力附加</span><b>按负载比阶梯</b></div>
+      </div>
+      <div class="quote-total">
+        <div><small>在个人中心添加默认宿舍地址后即可实时测算</small><span>合计</span></div>
+        <b class="price-gold">—</b>
+      </div>
+      {% endif %}
+    </div>
+    <div class="glass-card rank-card">
+      <div class="rank-head"><span>本地区 · 想吃榜</span><small>热度实时排序</small></div>
+      {% for p in hot_posts[:2] %}
+      <a class="rank-row" href="{{ url_for('wish_detail', post_id=p.id) }}">
+        <b class="rank-no">0{{ loop.index }}</b>
+        <div class="rank-rt"><b>{{ p.dish_name }}{% if p.flavor %} · {{ p.flavor }}{% endif %}</b><small>赞同 {{ p.up_count }} · 反对 {{ p.down_count }} · 热度 {{ p.heat }}</small></div>
+        <span class="status-badge status-{{ p.status_class }}">{{ p.status_label }}</span>
+      </a>
+      {% else %}
+      <div class="rank-empty">本地区还没有想吃帖，<a href="{{ url_for('wish_new') }}">发第一帖 →</a></div>
+      {% endfor %}
+    </div>
+  </aside>
+</section>
+
+<section class="delivery-strip">
+  <div class="delivery-strip-item"><span class="strip-label">今日天气</span><strong>{{ today_weather.label }}</strong><span class="strip-note">天气附加 ¥{{ today_weather.surcharge_cents|money }}</span></div>
+  <div class="delivery-strip-item"><span class="strip-label">在岗骑手</span><strong>{{ riders_on_duty }} 人</strong><span class="strip-note">待配送 {{ pending_load }} 单</span></div>
+  <div class="delivery-strip-item"><span class="strip-label">我的宿舍</span><strong>{% if default_addr %}{{ default_addr.building_name }} {{ default_addr.room }} 室{% else %}未设置{% endif %}</strong><span class="strip-note">{% if default_addr %}{{ default_addr.building_district }} · 送到宿舍门口{% else %}去个人中心添加地址{% endif %}</span></div>
+  <div class="delivery-strip-note">配送费 = 起步价 + 距离费 + 天气附加 + 运力附加，下单时以服务端重算为准</div>
+</section>
+
+<section class="home-section wish-preview">
+  <div class="section-head">
+    <h3 class="section-title">社区想吃榜 <span class="section-count">{{ wish_stats.active }} 条征集 · {{ wish_stats.replied }} 条商家已回应 · {{ wish_stats.collected }} 条已收录</span></h3>
+    <a class="section-more" href="{{ url_for('wish_board') }}">进入想吃榜 →</a>
+  </div>
+  {% if hot_posts %}
+  <div class="wish-mini-grid">
+    {% for p in hot_posts %}
+    <a class="wish-mini-card" href="{{ url_for('wish_detail', post_id=p.id) }}">
+      <div class="wish-mini-top">
+        <span class="wish-district">{{ p.district }}</span>
+        <span class="status-badge status-{{ p.status_class }}">{{ p.status_label }}</span>
+      </div>
+      <h4>{{ p.dish_name }}</h4>
+      <p class="wish-mini-flavor">{{ p.flavor if p.flavor else '口味待补充' }}</p>
+      <div class="wish-mini-meta">
+        <span class="wish-heat">热度 {{ p.heat }}</span>
+        <span>赞同 {{ p.up_count }}</span>
+        <span>反对 {{ p.down_count }}</span>
+        <span>留言 {{ p.comment_count }}</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel wish-mini-empty">
+    <p>{% if my_district %}{{ my_district }}{% else %}本地区{% endif %}还没有人发布想吃帖，来抢第一帖吧。</p>
+    <a class="btn btn-primary" href="{{ url_for('wish_new') }}">＋ 发布想吃帖</a>
+  </div>
+  {% endif %}
+</section>
+
+<section class="home-section">
+  <h3 class="section-title">美食分类</h3>
+  <div class="cat-pills">
+    {% for c in CATEGORIES %}
+    <a class="cat-pill {{ 'active' if cat == c else '' }}" href="{{ url_for('home', cat=c, q=q or None) }}">{{ c }}</a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="home-section">
+  <div class="section-head">
+    <h3 class="section-title">
+      {% if q %}搜索“{{ q }}”的结果{% elif cat == '全部' %}附近商家{% else %}{{ cat }}{% endif %}
+      <span class="section-count">{{ stores|length }} 家</span>
+    </h3>
+    {% if q or cat != '全部' %}
+    <a class="section-more" href="{{ url_for('home') }}">查看全部商家 →</a>
+    {% endif %}
+  </div>
+
+  {% if stores %}
+  <div class="store-list">
+    {% for s in stores %}
+    <a class="store-card" href="{{ url_for('store_detail', store_id=s.id) }}">
+      <div class="store-logo tile-{{ s.id % 6 }}">{{ s.icon }}</div>
+      <div class="store-main">
+        <div class="store-top">
+          <h4 class="store-name">{{ s.name }}</h4>
+          {% if loop.index == 1 and not q and cat == '全部' %}<span class="badge badge-hot">评分最高</span>{% endif %}
+        </div>
+        <div class="store-meta">
+          <span class="store-rating">★ {{ '%.1f'|format(s.rating) }}</span>
+          <span>月售 {{ s.monthly_sales }}</span>
+          <span>¥{{ s.min_order_cents|money }} 起送</span>
+          {% if s.quote %}
+          <span class="fee-hit">到 {{ default_addr.building_name }} 配送 ¥{{ s.quote.total_cents|money }}</span>
+          {% else %}
+          <span>配送 ¥{{ s.delivery_fee_cents|money }} 起</span>
+          {% endif %}
+          <span>{{ s.delivery_time }} 分钟</span>
+        </div>
+        <div class="store-tags">
+          {% for t in s.tags.split(',') if t %}
+          <span class="tag">{{ t }}</span>
+          {% endfor %}
+        </div>
+        <p class="store-notice">公告 · {{ s.notice }}</p>
+        {% if s.quote %}<p class="store-fee-line">{{ s.quote.detail }}</p>{% endif %}
+      </div>
+      <div class="store-side">
+        <span class="store-cat">{{ s.category }}</span>
+        <span class="btn btn-soft">进店点餐 →</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">🍽️</div>
+    <h4>没有找到相关商家</h4>
+    <p>换个关键词试试，或者<a href="{{ url_for('home') }}">返回全部商家</a></p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

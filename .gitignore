@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+app/waimai.db
+app/.secret_key
+*.db-journal
+*.db-wal
+*.db-shm

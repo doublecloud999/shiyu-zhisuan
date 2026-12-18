@@ -1,0 +1,8 @@
+<div class="pill-tabs admin-tabs">
+  <a class="pill-tab {{ 'active' if request.endpoint == 'admin_dashboard' else '' }}" href="{{ url_for('admin_dashboard') }}">📊 经营概览</a>
+  <a class="pill-tab {{ 'active' if request.endpoint == 'admin_orders' else '' }}" href="{{ url_for('admin_orders') }}">📦 订单处理</a>
+  <a class="pill-tab {{ 'active' if request.endpoint == 'admin_dishes' else '' }}" href="{{ url_for('admin_dishes') }}">🍱 菜品管理</a>
+  <a class="pill-tab {{ 'active' if request.endpoint == 'admin_wishes' else '' }}" href="{{ url_for('admin_wishes') }}">🍽️ 商家需求</a>
+  <a class="pill-tab {{ 'active' if request.endpoint == 'admin_delivery' else '' }}" href="{{ url_for('admin_delivery') }}">🛵 配送调度</a>
+  <a class="pill-tab {{ 'active' if request.endpoint == 'admin_security' else '' }}" href="{{ url_for('admin_security') }}">🛡️ 安全日志</a>
+</div>
